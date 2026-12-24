@@ -1,0 +1,10 @@
+/raw/*
+!/raw/README.md
+~$*
+*.tmp
+/my_scanned_notes/
+/*.pdf
+/*.pptx
+/*.docx
+/*.jpg
+/神经科学交互复习.html
