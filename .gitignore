@@ -8,3 +8,12 @@
 /*.docx
 /*.jpg
 /神经科学交互复习.html
+
+node_modules/
+.wrangler/
+.env*
+.dev.vars*
+*.local
+
+/backend/keys.json
+/content/papers.txt
