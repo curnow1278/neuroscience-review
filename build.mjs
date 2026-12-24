@@ -10,7 +10,18 @@ for(const id of ['structure','physiology','bci','disease']){
  s=s.slice(0,s.indexOf('const lessons='))+`const lessons=${JSON.stringify(lessons)};\n`+s.slice(s.indexOf('const $='));
  s=s.slice(0,s.indexOf('const groups='))+`const groups=[['${c.title}',0,lessons.length,'${c.source}']];\n`+s.slice(s.indexOf('notes.innerHTML='));s=s.replace(/<div class="handout-intro">.*?<\/div><\/div>/,'').replace('figures[i][0]',JSON.stringify(({structure:'树突|轴突|突触可塑性|髓鞘|整合|下丘脑|调控|光遗传学',bci:'采集|解码|输出|反馈|调控|EEG|MEG|fNIRS|P300|SSVEP|运动想象|知情同意|凸显网络',disease:'AD|PD|ALS|LATE|Aβ|Tau|多巴胺|生物标志物|MRI|PET|左旋多巴'})[id])).replace('${bookFigure(i)}',id==='structure'?'${i<4?`<figure><img loading="lazy" style="display:block;max-width:100%;max-height:260px;margin:auto" src="assets/course-${[7,10,14,13][i]}.jpg" alt="${l.title}"><figcaption>课程汇总 · 第 ${[7,10,14,13][i]} 页</figcaption></figure>`:""}':id==='bci'?'${i<2?`<figure><a href="raw/BCI${i+1}.jpg"><img style="width:100%" loading="lazy" alt="课堂照片 ${i+1}" src="raw/BCI${i+1}.jpg"></a></figure>`:""}':'');
  }
- const additions={};for(const key of c?c.sections.map((_,j)=>id+j):['rest','ap','axon','release','post']){additions[key]=Array.from({length:c?1:2},()=>{const [q,a,b,d,h,why]=extra[cursor++],k=cursor%3,opts=[b,d];opts.splice(k,0,a);hints[key].push(h);return [q,opts,k,why]})}
+ const lessonIds=c?c.sections.map((_,j)=>id+j):['rest','ap','axon','release','post'];
+ const additions={};for(const key of lessonIds){additions[key]=Array.from({length:c?1:2},()=>{const [q,a,b,d,h,why]=extra[cursor++],k=cursor%3,opts=[b,d];opts.splice(k,0,a);hints[key].push(h);return [q,opts,k,why]})}
+ const limits={structure:[10,16,22,37,40],physiology:[5,13,17,23,30],bci:[4,16,19,24,27,30,36],disease:[10,22,34,42]}[id];
+ const clues={structure:['想想接收、传导和细胞之间传信的分工。','比较不同物种的共同原理与功能差异。','以脑和脊髓为参照，判断信息的方向或所属部位。','先分清皮层各叶、间脑、脑干和小脑的职责。','区分观察组织与调控细胞活动。'],physiology:['分别考虑电场、浓度差和膜通透性。','联系动作电位的上升、下降和恢复三个阶段。','把共同延迟和沿轴突传播的时间分开考虑。','回想从钙进入末梢到囊泡回收的顺序。','从受体结合一路推到放电和肌肉收缩。'],bci:['区分记录、控制与反馈。','先判断是信号处理步骤，还是频率与状态的配对。','比较植入位置、风险与长期使用需求。','从同意、隐私、自主权和证据强度考虑。','先想传感器实际测到了什么。','区分内在思考、任务控制、检测显著信息和统计联系。','分别关注刺激时间、周期频率或节律功率。'],disease:['比较起病表现、主要受损系统与疾病谱。','把异常蛋白、受损细胞和病变位置联系起来。','想想每项检查究竟测的是功能、结构还是分子证据。','区分药物作用靶点、症状改善和病程变化。']}[id];
+ const bank=text('content/'+(['structure','physiology'].includes(id)?'more':'more2')+'.txt').split('['+id+']')[1].split('[')[0].trim().split(/\r?\n/);
+ if(bank.length!==limits.at(-1))throw Error('Invalid question count: '+id);
+ let seed=701;const seen=new Set();
+ bank.forEach((line,j)=>{
+  const [q,answer,b,d,why]=line.split('|');if(!why||new Set([answer,b,d]).size!==3||seen.has(q))throw Error(line);seen.add(q);
+  const group=limits.findIndex(end=>j<end),key=lessonIds[group];seed=seed*16807%2147483647;const correct=seed%3,opts=[b,d];opts.splice(correct,0,answer);
+  additions[key].push([q,opts,correct,why]);hints[key].push(clues[group]);
+ });
  s=s.replace('const $=',`const additions=${JSON.stringify(additions)};for(const lesson of lessons)lesson.qs.push(...additions[lesson.id]);const $=`);
  s=s.replace('const termRE=',`Object.assign(glossary,${JSON.stringify(terms)});const hints=${JSON.stringify(hints)};const termRE=`);s=s.replace('src="${src}"','src="${src.replace(".jpg",".webp")}"').replace('src="raw/BCI${i+1}.jpg"','src="assets/BCI${i+1}.webp" decoding="async"').replace('[7,10,14,13][i]}.jpg','[7,10,14,13][i]}.webp');write(id+'.html',s.replace('</style>','</style><link rel="stylesheet" href="studio.css">'));
 }
