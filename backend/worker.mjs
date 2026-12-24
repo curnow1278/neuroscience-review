@@ -1,3 +1,4 @@
+const board=(db,exam)=>db.prepare(`SELECT a.nickname, MAX(a.score,COALESCE(b.score,0)) AS score FROM attempts a LEFT JOIN attempts b ON b.device=a.device AND b.exam=a.exam||'-second' WHERE a.exam=? AND a.score IS NOT NULL ORDER BY score DESC,a.submitted_at,a.rowid LIMIT 50`).bind(exam);
 const exams = new Set(['a','b','c']);
 const validDevice = x => typeof x === 'string' && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(x);
 export default {async fetch(req, env) {
@@ -27,26 +28,27 @@ export default {async fetch(req, env) {
   }
   if(path==='/overview' && req.method==='GET'){
    const device=req.headers.get('X-Device');if(!validDevice(device))return reply({error:'Invalid device ID'},400);
-   const results=await env.DB.batch([...Array.from(exams,exam=>env.DB.prepare('SELECT nickname,score FROM attempts WHERE exam=? AND score IS NOT NULL ORDER BY score DESC,submitted_at,rowid LIMIT 50').bind(exam)),env.DB.prepare("SELECT exam,score FROM attempts WHERE device=? AND exam IN ('a','b','c')").bind(device)]);
+   const results=await env.DB.batch([...Array.from(exams,exam=>board(env.DB,exam)),env.DB.prepare("SELECT a.exam,CASE WHEN a.score IS NULL THEN NULL ELSE MAX(a.score,COALESCE(b.score,0)) END AS score FROM attempts a LEFT JOIN attempts b ON b.device=a.device AND b.exam=a.exam||'-second' WHERE a.device=? AND a.exam IN ('a','b','c')").bind(device)]);
    return reply({boards:Object.fromEntries(Array.from(exams,(key,i)=>[key,results[i].results])),mine:results[3].results});
   }
   const [,route,requested]=path.split('/');
   const retry=route==='practice';
-  const exam=retry?requested+'-retry':requested;
+  const second=route==='retake';const exam=retry?requested+'-retry':second?requested+'-second':requested;
   if(!exams.has(requested)&&!(route==='attempt'&&req.method==='GET'&&/^[abc]-retry$/.test(requested)))return reply({error:'Not found'},404);
   if(route==='rankings'&&req.method==='GET'){
-   const {results}=await env.DB.prepare('SELECT nickname,score FROM attempts WHERE exam=? AND score IS NOT NULL ORDER BY score DESC, submitted_at ASC, rowid ASC LIMIT 50').bind(exam).all();return reply({results});
+   const {results}=await board(env.DB,exam).all();return reply({results});
   }
   const device=req.headers.get('X-Device');if(!validDevice(device))return reply({error:'Invalid device ID'},400);
   const status=()=>env.DB.prepare('SELECT submitted_at,score,feedback FROM attempts WHERE exam=? AND device=?').bind(exam,device).first();
-  if(route==='attempt'&&req.method==='GET')return reply({attempt:await status()});
-  if((route==='attempt'||retry)&&req.method==='POST'){
+  if(route==='attempt'&&req.method==='GET'){const attempt=await status();const retake=attempt&&exams.has(requested)?await env.DB.prepare('SELECT submitted_at,score,feedback FROM attempts WHERE exam=? AND device=?').bind(exam+'-second',device).first():null;return reply({attempt,retake})}
+  if((route==='attempt'||retry||second)&&req.method==='POST'){
    const {nickname,answers}=await json();
    if(typeof nickname!=='string'||nickname.length>30||!Array.isArray(answers)||answers.length!==34||!answers.every((v,i)=>typeof v==='string'&&v.length<=(i<20?1:i<30?180:2500)&&(i>=20||/^[0-3]?$/.test(v))))return reply({error:'Invalid submission'},400);
+   if(second && !await env.DB.prepare('SELECT 1 FROM attempts WHERE exam=? AND device=? AND score IS NOT NULL').bind(requested,device).first())return reply({error:'First score required'},409);
    if(retry && !await env.DB.prepare('SELECT 1 FROM attempts WHERE exam=? AND device=?').bind(requested,device).first())return reply({error:'First attempt required'},409);
    const conflict=retry?'DO UPDATE SET answers=excluded.answers,score=NULL,feedback=NULL,submitted_at=unixepoch(),lease=NULL,lease_until=NULL WHERE attempts.score IS NOT NULL':'DO NOTHING';
    const saved=await env.DB.prepare('INSERT INTO attempts(exam,device,nickname,answers) VALUES(?,?,?,?) ON CONFLICT(exam,device) '+conflict).bind(exam,device,nickname.trim()||'匿名',JSON.stringify(answers)).run();
-   if(retry&&!saved.meta.changes&&((await env.DB.prepare('SELECT answers FROM attempts WHERE exam=? AND device=?').bind(exam,device).first())?.answers!==JSON.stringify(answers)))return reply({error:'Previous practice pending'},409);
+   if((retry||second)&&!saved.meta.changes&&((await env.DB.prepare('SELECT answers FROM attempts WHERE exam=? AND device=?').bind(exam,device).first())?.answers!==JSON.stringify(answers)))return reply({error:'Previous practice pending'},409);
    return reply({attempt:await status()});
   }
   return reply({error:'Not found'},404);

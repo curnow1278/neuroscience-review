@@ -17,3 +17,5 @@ node_modules/
 
 /backend/keys.json
 /content/papers.txt
+
+!/neuroscience-review.docx
