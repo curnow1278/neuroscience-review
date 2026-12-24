@@ -12,7 +12,7 @@ for(const id of ['structure','physiology','bci','disease']){
  }
  const additions={};for(const key of c?c.sections.map((_,j)=>id+j):['rest','ap','axon','release','post']){additions[key]=Array.from({length:c?1:2},()=>{const [q,a,b,d,h,why]=extra[cursor++],k=cursor%3,opts=[b,d];opts.splice(k,0,a);hints[key].push(h);return [q,opts,k,why]})}
  s=s.replace('const $=',`const additions=${JSON.stringify(additions)};for(const lesson of lessons)lesson.qs.push(...additions[lesson.id]);const $=`);
- s=s.replace('const termRE=',`Object.assign(glossary,${JSON.stringify(terms)});const hints=${JSON.stringify(hints)};const termRE=`);s=s.replace('src="${src}"','src="${src.replace(".jpg",".webp")}"').replace('src="raw/BCI${i+1}.jpg"','src="assets/BCI${i+1}.webp" decoding="async"').replace('[7,10,14,13][i]}.jpg','[7,10,14,13][i]}.webp');write(id+'.html',s);
+ s=s.replace('const termRE=',`Object.assign(glossary,${JSON.stringify(terms)});const hints=${JSON.stringify(hints)};const termRE=`);s=s.replace('src="${src}"','src="${src.replace(".jpg",".webp")}"').replace('src="raw/BCI${i+1}.jpg"','src="assets/BCI${i+1}.webp" decoding="async"').replace('[7,10,14,13][i]}.jpg','[7,10,14,13][i]}.webp');write(id+'.html',s.replace('</style>','</style><link rel="stylesheet" href="studio.css">'));
 }
 const dict={AD:'阿尔茨海默病',PD:'帕金森病',ALS:'肌萎缩侧索硬化',LATE:'边缘系统为主型年龄相关性脑病',EEG:'脑电图',MEG:'脑磁图',EMG:'肌电图',fNIRS:'功能性近红外光谱',SSVEP:'稳态视觉诱发电位',P300:'约三百毫秒的正向事件相关电位',PET:'正电子发射断层显像',MRI:'磁共振成像',UPDRS:'统一帕金森病评定量表',MoCA:'蒙特利尔认知评估',SNARE:'可溶性膜融合因子附着蛋白受体',ACh:'乙酰胆碱',APOE:'载脂蛋白E',Tau:'微管相关蛋白', 'TDP-43':'反式激活反应元件结合蛋白43', 'Aβ':'β-淀粉样蛋白',Hz:'赫兹',mV:'毫伏',ms:'毫秒',cm:'厘米','m/s':'米每秒'};
 const translate=t=>t.replace(new RegExp(Object.keys(dict).join('|'),'g'),v=>v+'（'+dict[v]+'）');
