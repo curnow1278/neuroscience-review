@@ -1,4 +1,5 @@
 const board=(db,exam)=>db.prepare(`SELECT a.nickname, MAX(a.score,COALESCE(b.score,0)) AS score FROM attempts a LEFT JOIN attempts b ON b.device=a.device AND b.exam=a.exam||'-second' WHERE a.exam=? AND a.score IS NOT NULL ORDER BY score DESC,a.submitted_at,a.rowid LIMIT 50`).bind(exam);
+import {report} from './review.mjs';
 const exams = new Set(['a','b','c']);
 const validDevice = x => typeof x === 'string' && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(x);
 export default {async fetch(req, env) {
@@ -39,6 +40,10 @@ export default {async fetch(req, env) {
    const {results}=await board(env.DB,exam).all();return reply({results});
   }
   const device=req.headers.get('X-Device');if(!validDevice(device))return reply({error:'Invalid device ID'},400);
+  if(route==='report'&&req.method==='GET'){
+   const {results}=await env.DB.prepare('SELECT exam,score,answers,feedback FROM attempts WHERE device=? AND exam IN (?,?,?)').bind(device,exam,exam+'-second',exam+'-retry').all();
+   return reply({reports:results.map(row=>row.score==null?{exam:row.exam,score:null}:report(row))});
+  }
   const status=()=>env.DB.prepare('SELECT submitted_at,score,feedback FROM attempts WHERE exam=? AND device=?').bind(exam,device).first();
   if(route==='attempt'&&req.method==='GET'){const attempt=await status();const retake=attempt&&exams.has(requested)?await env.DB.prepare('SELECT submitted_at,score,feedback FROM attempts WHERE exam=? AND device=?').bind(exam+'-second',device).first():null;return reply({attempt,retake})}
   if((route==='attempt'||retry||second)&&req.method==='POST'){
