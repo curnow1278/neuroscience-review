@@ -3,7 +3,7 @@ const validDevice = x => typeof x === 'string' && /^[\da-f]{8}(?:-[\da-f]{4}){3}
 export default {async fetch(req, env) {
  const origin=req.headers.get('Origin');
  const headers={'Cache-Control':'no-store','Vary':'Origin'};
- if(origin===env.SITE_ORIGIN) Object.assign(headers, {'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, X-Device'});
+ if(origin===env.SITE_ORIGIN) Object.assign(headers, {'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, X-Device','Access-Control-Max-Age':'7200'});
  const reply=(body,status=200)=>Response.json(body,{status,headers});
  if(origin && origin!==env.SITE_ORIGIN) return reply({error:'Origin not allowed'},403);
  if(req.method==='OPTIONS') return new Response(null,{status:204,headers});
@@ -24,6 +24,11 @@ export default {async fetch(req, env) {
     const row=await env.DB.prepare('UPDATE attempts SET score=?,feedback=?,lease=NULL,lease_until=NULL WHERE lease=? AND lease_until>=unixepoch() AND score IS NULL RETURNING score').bind(score,feedback,lease).first();
     return row?reply(row):reply({error:'Lease expired or not found'},409);
    }
+  }
+  if(path==='/overview' && req.method==='GET'){
+   const device=req.headers.get('X-Device');if(!validDevice(device))return reply({error:'Invalid device ID'},400);
+   const results=await env.DB.batch([...Array.from(exams,exam=>env.DB.prepare('SELECT nickname,score FROM attempts WHERE exam=? AND score IS NOT NULL ORDER BY score DESC,submitted_at,rowid LIMIT 50').bind(exam)),env.DB.prepare("SELECT exam,score FROM attempts WHERE device=? AND exam IN ('a','b','c')").bind(device)]);
+   return reply({boards:Object.fromEntries(Array.from(exams,(key,i)=>[key,results[i].results])),mine:results[3].results});
   }
   const [,route,requested]=path.split('/');
   const retry=route==='practice';

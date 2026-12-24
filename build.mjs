@@ -8,7 +8,7 @@ for(const id of ['structure','physiology','bci','disease']){
  s=s.slice(0,s.indexOf('const lessons='))+`const lessons=${JSON.stringify(lessons)};\n`+s.slice(s.indexOf('const $='));
  s=s.slice(0,s.indexOf('const groups='))+`const groups=[['${c.title}',0,lessons.length,'${c.source}']];\n`+s.slice(s.indexOf('notes.innerHTML='));s=s.replace(/<div class="handout-intro">.*?<\/div><\/div>/,'').replace('figures[i][0]',JSON.stringify(({structure:'树突|轴突|突触可塑性|髓鞘|整合|下丘脑|调控|光遗传学',bci:'采集|解码|输出|反馈|调控|EEG|MEG|fNIRS|P300|SSVEP|运动想象|知情同意|凸显网络',disease:'AD|PD|ALS|LATE|Aβ|Tau|多巴胺|生物标志物|MRI|PET|左旋多巴'})[id])).replace('${bookFigure(i)}',id==='structure'?'${i<4?`<figure><img loading="lazy" style="display:block;max-width:100%;max-height:260px;margin:auto" src="assets/course-${[7,10,14,13][i]}.jpg" alt="${l.title}"><figcaption>课程汇总 · 第 ${[7,10,14,13][i]} 页</figcaption></figure>`:""}':id==='bci'?'${i<2?`<figure><a href="raw/BCI${i+1}.jpg"><img style="width:100%" loading="lazy" alt="课堂照片 ${i+1}" src="raw/BCI${i+1}.jpg"></a></figure>`:""}':'');
  }
- s=s.replace('const termRE=',`Object.assign(glossary,${JSON.stringify(terms)});const hints=${JSON.stringify(hints)};const termRE=`);write(id+'.html',s);
+ s=s.replace('const termRE=',`Object.assign(glossary,${JSON.stringify(terms)});const hints=${JSON.stringify(hints)};const termRE=`);s=s.replace('src="${src}"','src="${src.replace(".jpg",".webp")}"').replace('src="raw/BCI${i+1}.jpg"','src="assets/BCI${i+1}.webp" decoding="async"').replace('[7,10,14,13][i]}.jpg','[7,10,14,13][i]}.webp');write(id+'.html',s);
 }
 const [mc,...parts]=text('content/papers.txt').trim().split(/\r?\n---\r?\n/).map(x=>x.split(/\r?\n/).map(l=>l.split('|')));const short=parts.pop();const keys={};
 for(const [j,id] of [...'abc'].entries()){
