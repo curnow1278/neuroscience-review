@@ -8,8 +8,16 @@ for(const id of ['structure','physiology','bci','disease']){
  const c=chapters[id];let s=source.replace(/<header>.*?<nav/,`<header><a href="index.html" style="color:white">← 复习主页</a><h1>${c?.title||'大脑生理功能的基础'}</h1></header><main><nav`).replace(/<small>范围说明.*?<\/small>/,'').replaceAll('neuro-review-v1',c?'neuro-'+id:'neuro-review-v1');
  if(c){const lessons=c.sections.map(([title,p,body,q,a,b,d,trap],j)=>{const choices=[a,b,d];const k=(j*2+1)%3;choices.unshift(...choices.splice(3-k));const key=id+j;hints[key]=['回想「'+title+'」中各概念的区别，先排除不属于这一类的选项。'];return {id:key,title,body,ref:c.source+' · '+p,trap,qs:[[q,choices,k,trap]]}});
  s=s.slice(0,s.indexOf('const lessons='))+`const lessons=${JSON.stringify(lessons)};\n`+s.slice(s.indexOf('const $='));
- s=s.slice(0,s.indexOf('const groups='))+`const groups=[['${c.title}',0,lessons.length,'${c.source}']];\n`+s.slice(s.indexOf('notes.innerHTML='));s=s.replace(/<div class="handout-intro">.*?<\/div><\/div>/,'').replace('figures[i][0]',JSON.stringify(({structure:'树突|轴突|突触可塑性|髓鞘|整合|下丘脑|调控|光遗传学',bci:'采集|解码|输出|反馈|调控|EEG|MEG|fNIRS|P300|SSVEP|运动想象|知情同意|凸显网络',disease:'AD|PD|ALS|LATE|Aβ|Tau|多巴胺|生物标志物|MRI|PET|左旋多巴'})[id])).replace('${bookFigure(i)}',id==='structure'?'${i<4?`<figure><img loading="lazy" style="display:block;max-width:100%;max-height:260px;margin:auto" src="assets/course-${[7,10,14,13][i]}.jpg" alt="${l.title}"><figcaption>课程汇总 · 第 ${[7,10,14,13][i]} 页</figcaption></figure>`:""}':id==='bci'?'${i<2?`<figure><a href="raw/BCI${i+1}.jpg"><img style="width:100%" loading="lazy" alt="课堂照片 ${i+1}" src="raw/BCI${i+1}.jpg"></a></figure>`:""}':'');
+ s=s.slice(0,s.indexOf('const groups='))+`const groups=[['${c.title}',0,lessons.length,'${c.source}']];\n`+s.slice(s.indexOf('notes.innerHTML='));s=s.replace(/<div class="handout-intro">.*?<\/div><\/div>/,'').replace('${bookFigure(i)}',id==='structure'?'${i<4?`<figure><img loading="lazy" style="display:block;max-width:100%;max-height:260px;margin:auto" src="assets/course-${[7,10,14,13][i]}.jpg" alt="${l.title}"><figcaption>课程汇总 · 第 ${[7,10,14,13][i]} 页</figcaption></figure>`:""}':id==='bci'?'${i<2?`<figure><a href="raw/BCI${i+1}.jpg"><img style="width:100%" loading="lazy" alt="课堂照片 ${i+1}" src="raw/BCI${i+1}.jpg"></a></figure>`:""}':'');
  }
+ const focus=JSON.parse(text('content/focus.json'))[id];
+ s=s.replace('<p>${highlight(l.body,figures[i][0])}</p>','${paragraphs(l.body,i)}');
+ s=s.slice(0,s.indexOf('function highlight('))+`const focus=${JSON.stringify(focus)};
+ function paragraphs(body,i){
+  for(const phrase of focus[i]){if(!body.includes(phrase))throw Error('Missing focus: '+phrase);body=body.replace(phrase,'<mark>'+phrase+'</mark>')}
+  return body.split('\\n\\n').map(p=>{const split=p.indexOf('｜');return '<p>'+(split<0?p:'<strong>'+p.slice(0,split)+'</strong>　'+p.slice(split+1))+'</p>'}).join('')
+ }
+ `+s.slice(s.indexOf('function bookFigure('));
  const lessonIds=c?c.sections.map((_,j)=>id+j):['rest','ap','axon','release','post'];
  const additions={};for(const key of lessonIds){additions[key]=Array.from({length:c?1:2},()=>{const [q,a,b,d,h,why]=extra[cursor++],k=cursor%3,opts=[b,d];opts.splice(k,0,a);hints[key].push(h);return [q,opts,k,why]})}
  const limits={structure:[10,16,22,37,40],physiology:[5,13,17,23,30],bci:[4,16,19,24,27,30,36],disease:[10,22,34,42]}[id];
